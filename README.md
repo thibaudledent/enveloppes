@@ -1,7 +1,6 @@
 # Enveloppes
 
 Imprime des enveloppes C6 (162 × 114 mm) à l'écriture manuscrite, à partir d'un CSV.
-Fonctionne hors ligne, sur macOS et Linux.
 
 ## Installation
 
@@ -41,7 +40,7 @@ Tante Zoé;;;;
 Dans Excel, enregistrez au format **CSV UTF-8**. Le séparateur peut être `;` ou `,`.
 Sans adresse complète, seul le nom est imprimé : le reste s'ajoute à la main.
 
-## Impression (Aperçu, macOS)
+## Impression
 
 1. Générez une page de test : `.venv/bin/python enveloppes.py --test`
 2. Ouvrez `sortie/toutes.pdf`, puis **Fichier > Imprimer**.
