@@ -3,7 +3,7 @@
 __pycache__/
 .pytest_cache/
 .DS_Store
-sortie/
-# Adresses personnelles
+output/
+# Personal addresses
 *.csv
-!exemples/*.csv
+!examples/*.csv

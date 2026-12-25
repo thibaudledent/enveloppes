@@ -1,52 +1,52 @@
 # Enveloppes
 
-Imprime des enveloppes C6 (162 × 114 mm) à l'écriture manuscrite, à partir d'un CSV.
+Prints C6 envelopes (162 × 114 mm) in a handwritten style, from a CSV file.
 
 ## Installation
 
-Il faut Python 3.9 ou plus récent (sur Mac : `xcode-select --install`).
+Python 3.9 or later is required (on Mac: `xcode-select --install`).
 
 ```sh
 sh install.sh
 ```
 
-## Utilisation
+## Usage
 
 ```sh
-.venv/bin/python enveloppes.py adresses.csv
+.venv/bin/python enveloppes.py addresses.csv
 ```
 
-Le dossier `sortie/` contient un PDF par enveloppe et `toutes.pdf`, qui les réunit.
-Chaque exécution remplace les PDF précédents.
+The `output/` folder contains one PDF per envelope, plus `all.pdf`, which combines them.
+Each run replaces the previous PDFs.
 
-| Option | Défaut | |
+| Option | Default | |
 |---|---|---|
-| `--font` | `caveat` | ou `la-belle-aurore`, `nothing-you-could-do` |
-| `--size` | selon l'écriture | en points |
-| `--x`, `--y` | `70`, `54` | position en mm, depuis la gauche et le haut |
-| `--align` | `left` | ou `center` |
-| `--ink` | `blue` | ou `black` |
-| `--out` | `sortie` | dossier de sortie |
-| `--test` | | ajoute un cadre et une règle de 100 mm |
+| `--font` | `caveat` | or `la-belle-aurore`, `nothing-you-could-do` |
+| `--size` | depends on the handwriting | in points |
+| `--x`, `--y` | `70`, `54` | position in mm, from the left and the top |
+| `--align` | `left` | or `center` |
+| `--ink` | `blue` | or `black` |
+| `--out` | `output` | output folder |
+| `--test` | | adds a frame and a 100 mm ruler |
 
 ## CSV
 
 ```
-Nom;Rue;Numéro;Code postal;Localité
-Bonne maman;Rue des Exemples;12;1000;Bruxelles
-Tante Zoé;;;;
+Name;Street;Number;Postcode;City
+Grandma;Example Street;12;1000;Brussels
+Aunt Zoé;;;;
 ```
 
-Dans Excel, enregistrez au format **CSV UTF-8**. Le séparateur peut être `;` ou `,`.
-Sans adresse complète, seul le nom est imprimé : le reste s'ajoute à la main.
+In Excel, save in the **CSV UTF-8** format. The separator can be `;` or `,`.
+Without a complete address, only the name is printed: the rest is added by hand.
 
-## Impression
+## Printing
 
-1. Générez une page de test : `.venv/bin/python enveloppes.py --test`
-2. Ouvrez `sortie/toutes.pdf`, puis **Fichier > Imprimer**.
-3. Format de papier **Enveloppe C6**, échelle **100 %**, sans « Ajuster à la taille ».
-   Si C6 n'est pas proposé, créez un format personnalisé de 114 × 162 mm.
-4. Imprimez une page : la règle doit mesurer exactement 100 mm.
+1. Generate a test page: `.venv/bin/python enveloppes.py --test`
+2. Open `output/all.pdf`, then **File > Print**.
+3. Paper size **Envelope C6**, scale **100%**, without "Scale to fit".
+   If C6 is not offered, create a custom size of 114 × 162 mm.
+4. Print one page: the ruler must measure exactly 100 mm.
 
 ## Tests
 
@@ -55,6 +55,6 @@ Sans adresse complète, seul le nom est imprimé : le reste s'ajoute à la main.
 .venv/bin/python -m pytest
 ```
 
-## Licences
+## Licenses
 
-Code : MIT. Polices : SIL Open Font License (textes dans `fonts/`).
+Code: MIT. Fonts: SIL Open Font License (texts in `fonts/`).

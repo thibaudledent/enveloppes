@@ -1,4 +1,4 @@
-"""Génère des enveloppes C6 à l'écriture manuscrite à partir d'un fichier CSV."""
+"""Generate handwritten-style C6 envelopes from a CSV file."""
 import argparse
 import csv
 import math
@@ -15,13 +15,13 @@ from reportlab.pdfgen.canvas import Canvas
 __version__ = "1.0.0"
 
 ROOT = Path(__file__).resolve().parent
-PAGE = (162 * mm, 114 * mm)  # C6 paysage
-MARGIN_RIGHT = 15 * mm  # consigne bpost
-MIN_LEFT = 45 * mm  # limite gauche des adresses longues
+PAGE = (162 * mm, 114 * mm)  # C6 landscape
+MARGIN_RIGHT = 15 * mm  # bpost (Belgian post) guideline
+MIN_LEFT = 45 * mm  # left limit for long addresses
 LINE_SPACING = 8 * mm
-COLUMNS = ("Nom", "Rue", "Numéro", "Code postal", "Localité")
+COLUMNS = ("Name", "Street", "Number", "Postcode", "City")
 INKS = {"blue": (0.10, 0.16, 0.45), "black": (0.12, 0.12, 0.13)}
-FONTS = {  # nom -> (fichier, taille par défaut en points)
+FONTS = {  # name -> (file, default size in points)
     "caveat": ("Caveat.ttf", 22),
     "la-belle-aurore": ("LaBelleAurore.ttf", 20),
     "nothing-you-could-do": ("NothingYouCouldDo.ttf", 16),
@@ -29,24 +29,24 @@ FONTS = {  # nom -> (fichier, taille par défaut en points)
 
 
 def warn(message):
-    print(f"Attention : {message}", file=sys.stderr)
+    print(f"Warning: {message}", file=sys.stderr)
 
 
-# --- Lecture du CSV ---------------------------------------------------------
+# --- CSV reading ------------------------------------------------------------
 
 def clean(text):
     return " ".join(unicodedata.normalize("NFC", text or "").split())
 
 
 def read_csv(path):
-    """Renvoie une liste d'adresses, chacune étant une liste de lignes à écrire."""
+    """Return a list of addresses, each one being a list of lines to write."""
     try:
         text = Path(path).read_text(encoding="utf-8-sig")
     except OSError as error:
-        sys.exit(f"Erreur : impossible de lire {path} ({error.strerror}).")
+        sys.exit(f"Error: cannot read {path} ({error.strerror}).")
     except UnicodeDecodeError:
-        sys.exit(f"Erreur : {path} n'est pas en UTF-8. "
-                 "Dans Excel, choisissez le format « CSV UTF-8 ».")
+        sys.exit(f"Error: {path} is not UTF-8. "
+                 "In Excel, choose the 'CSV UTF-8' format.")
 
     header = text.split("\n", 1)[0]
     delimiter = ";" if header.count(";") > header.count(",") else ","
@@ -54,31 +54,31 @@ def read_csv(path):
     reader.fieldnames = [clean(name) for name in reader.fieldnames or []]
     missing = [name for name in COLUMNS if name not in reader.fieldnames]
     if missing:
-        sys.exit(f"Erreur : colonne(s) absente(s) du CSV : {', '.join(missing)}.")
+        sys.exit(f"Error: column(s) missing from the CSV: {', '.join(missing)}.")
 
     addresses = []
     for row in reader:
-        where = f"ligne {reader.line_num}"
+        where = f"line {reader.line_num}"
         if any(row.pop(None, [])):
-            warn(f"{where} ignorée : trop de colonnes (texte contenant « {delimiter} » ?).")
+            warn(f"{where} skipped: too many columns (text containing '{delimiter}'?).")
             continue
         name, street, number, postcode, city = (clean(row[c]) for c in COLUMNS)
         if not name:
             if street or number or postcode or city:
-                warn(f"{where} ignorée : nom manquant.")
+                warn(f"{where} skipped: missing name.")
             continue
         lines = [name]
         if street and postcode and city:
             lines += [f"{street} {number}".strip(), f"{postcode} {city}"]
             if not number:
-                warn(f"{where} ({name}) : numéro manquant.")
+                warn(f"{where} ({name}): missing number.")
         elif street or number or postcode or city:
-            warn(f"{where} ({name}) : adresse incomplète, seul le nom est imprimé.")
+            warn(f"{where} ({name}): incomplete address, only the name is printed.")
         addresses.append(lines)
     return addresses
 
 
-# --- Dessin -----------------------------------------------------------------
+# --- Drawing ----------------------------------------------------------------
 
 def load_font(name):
     path = ROOT / "fonts" / FONTS[name][0]
@@ -90,7 +90,7 @@ def missing_chars(font, text):
 
 
 def shape(font, text):
-    """Renvoie [(caractère, glyphe, avance)], l'avance en fraction de la taille du texte."""
+    """Return [(character, glyph, advance)], the advance as a fraction of the text size."""
     buf = hb.Buffer()
     buf.add_str(text)
     buf.guess_segment_properties()
@@ -105,7 +105,7 @@ def text_width(font, text):
 
 
 def draw_line(canvas, font, text, x0, y0, size, rng):
-    """Dessine une ligne en tracés vectoriels, chaque lettre étant un peu différente."""
+    """Draw a line as vector paths, each letter being slightly different."""
     upem = font.face.upem
     waves = [[rng.uniform(a, b) for a, b in ((4, 9), (-6, 6), (0, 6.3), (0, 6.3))]
              for _ in range(4)]
@@ -113,7 +113,7 @@ def draw_line(canvas, font, text, x0, y0, size, rng):
     path = canvas.beginPath()
     pen_x = drift = 0
     for char, glyph, advance in shape(font, text):
-        v = 0.5 if char.isdigit() else 1  # varier moins les chiffres : ils doivent rester lisibles
+        v = 0.5 if char.isdigit() else 1  # vary digits less: they must stay legible
         drift = 0.8 * drift + rng.gauss(0, 0.015) * v
         scale_x, scale_y = 1 + rng.gauss(0, 0.04) * v, 1 + rng.gauss(0, 0.05) * v
         slant, turn = rng.gauss(0, 0.04) * v, rng.gauss(0, 0.02) * v
@@ -122,7 +122,7 @@ def draw_line(canvas, font, text, x0, y0, size, rng):
             gx, gy = gx / upem, gy / upem
             x = pen_x + gx * scale_x + gy * (slant - turn)
             y = gy * scale_y + gx * turn + drift + slope * pen_x
-            # Ondulation lente : les deux bords du trait bougent ensemble.
+            # Slow wobble: both edges of the stroke move together.
             dx = sum(math.sin(a * x + b * y + p) for a, b, p, _ in waves) * 0.012 * v
             dy = sum(math.sin(a * x + b * y + q) for a, b, _, q in waves) * 0.012 * v
             return x0 + (x + dx) * size, y0 + (y + dy) * size
@@ -139,7 +139,7 @@ def draw_line(canvas, font, text, x0, y0, size, rng):
 
 
 def draw_guides(canvas, font):
-    """Cadre à 5 mm des bords et règle de 100 mm, pour vérifier l'échelle d'impression."""
+    """Frame 5 mm from the edges and 100 mm ruler, to check the print scale."""
     canvas.setStrokeGray(0.6)
     canvas.setFillGray(0.4)
     canvas.setLineWidth(0.3)
@@ -151,10 +151,10 @@ def draw_guides(canvas, font):
 
 
 def layout(font, lines, size, x):
-    """Renvoie (bord gauche, taille, largeur) pour que l'adresse tienne sur l'enveloppe."""
+    """Return (left edge, size, width) so that the address fits on the envelope."""
     widest = max(text_width(font, line) for line in lines)
     right = PAGE[0] - MARGIN_RIGHT
-    # Adresse longue : commencer plus à gauche, puis seulement réduire la taille.
+    # Long address: start further left first, and only then reduce the size.
     left = max(min(x, right - widest * size), min(x, MIN_LEFT))
     size = min(size, (right - left) / widest)
     return left, size, widest * size
@@ -165,7 +165,7 @@ def draw_envelope(canvas, font, lines, args):
     if args.test:
         draw_guides(canvas, font)
     canvas.setFillColorRGB(*INKS[args.ink])
-    rng = random.Random("\n".join(lines))  # même adresse -> même dessin
+    rng = random.Random("\n".join(lines))  # same address -> same drawing
     for i, line in enumerate(lines):
         indent = (width - text_width(font, line) * size) / 2 if args.align == "center" else 0
         baseline = PAGE[1] - args.y * mm - i * LINE_SPACING
@@ -173,7 +173,7 @@ def draw_envelope(canvas, font, lines, args):
     canvas.showPage()
 
 
-# --- Commande ---------------------------------------------------------------
+# --- Command line -----------------------------------------------------------
 
 def new_pdf(path):
     canvas = Canvas(str(path), pagesize=PAGE, invariant=1)
@@ -190,27 +190,27 @@ def slug(text):
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("csv", nargs="?", help="fichier CSV des adresses")
-    parser.add_argument("--font", choices=FONTS, default="caveat", help="écriture (défaut : caveat)")
-    parser.add_argument("--size", type=float, help="taille en points (défaut : selon l'écriture)")
-    parser.add_argument("--x", type=float, default=70, help="bord gauche, en mm (défaut : 70)")
+    parser.add_argument("csv", nargs="?", help="CSV file of addresses")
+    parser.add_argument("--font", choices=FONTS, default="caveat", help="handwriting (default: caveat)")
+    parser.add_argument("--size", type=float, help="size in points (default: depends on the handwriting)")
+    parser.add_argument("--x", type=float, default=70, help="left edge, in mm (default: 70)")
     parser.add_argument("--y", type=float, default=54,
-                        help="première ligne, en mm depuis le haut (défaut : 54)")
+                        help="first line, in mm from the top (default: 54)")
     parser.add_argument("--align", choices=("left", "center"), default="left")
     parser.add_argument("--ink", choices=INKS, default="blue")
-    parser.add_argument("--out", type=Path, default=Path("sortie"), help="dossier de sortie")
+    parser.add_argument("--out", type=Path, default=Path("output"), help="output folder")
     parser.add_argument("--test", action="store_true",
-                        help="ajoute un cadre et une règle de 100 mm (CSV d'exemple par défaut)")
+                        help="add a frame and a 100 mm ruler (uses the example CSV by default)")
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args(argv)
     if args.test and not args.csv:
-        args.csv = ROOT / "exemples" / "adresses.csv"
+        args.csv = ROOT / "examples" / "addresses.csv"
     if not args.csv:
-        parser.error("indiquez un fichier CSV, ou --test")
+        parser.error("provide a CSV file, or --test")
     if args.size is None:
         args.size = FONTS[args.font][1]
     if args.size <= 0:
-        parser.error("--size doit être positif")
+        parser.error("--size must be positive")
     return args
 
 
@@ -221,25 +221,25 @@ def main(argv=None):
     for lines in read_csv(args.csv):
         missing = missing_chars(font, "".join(lines))
         if missing:
-            warn(f"{lines[0]} ignoré : « {' '.join(missing)} » n'existe pas dans {args.font}.")
+            warn(f"{lines[0]} skipped: '{' '.join(missing)}' does not exist in {args.font}.")
             continue
         if layout(font, lines, args.size, args.x * mm)[1] < 0.6 * args.size:
-            warn(f"{lines[0]} : adresse très longue, écriture fortement réduite.")
+            warn(f"{lines[0]}: very long address, handwriting greatly reduced.")
         addresses.append(lines)
     if not addresses:
-        sys.exit("Erreur : aucune enveloppe à imprimer.")
+        sys.exit("Error: no envelope to print.")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    for old in args.out.glob("enveloppe-*.pdf"):
+    for old in args.out.glob("envelope-*.pdf"):
         old.unlink()
-    combined = new_pdf(args.out / "toutes.pdf")
+    combined = new_pdf(args.out / "all.pdf")
     for i, lines in enumerate(addresses, 1):
-        single = new_pdf(args.out / f"enveloppe-{i:03}-{slug(lines[0])}.pdf")
+        single = new_pdf(args.out / f"envelope-{i:03}-{slug(lines[0])}.pdf")
         draw_envelope(single, font, lines, args)
         single.save()
         draw_envelope(combined, font, lines, args)
     combined.save()
-    print(f"{len(addresses)} enveloppe(s) dans {args.out}/ (tout-en-un : toutes.pdf)")
+    print(f"{len(addresses)} envelope(s) in {args.out}/ (all-in-one: all.pdf)")
 
 
 if __name__ == "__main__":
