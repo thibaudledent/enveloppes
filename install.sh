@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installe les dépendances dans .venv (macOS et Linux).
+# Installe les dépendances dans .venv
 set -e
 cd "$(dirname "$0")"
 python3 -m venv .venv
